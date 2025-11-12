@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>نظام الحضور - نسخة مُحسّنة (UTC + Excel أعمدة)</title>
+<style>
+  :root{ --bg:#f5f7fa; --fg:#222; --card:#fff; --muted:#666; --border:#ddd; --brand:#3498db; --success:#2ecc71; --danger:#e74c3c; --warn:#f39c12 }
+  [data-theme="dark"]{ --bg:#0f1115; --fg:#eaeaea; --card:#161a22; --muted:#aaa; --border:#2a2f3a }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Tajawal",Arial,sans-serif;background:var(--bg);color:var(--fg);padding:20px}
+  h1{text-align:center;color:#2c3e50;margin-bottom:20px}
+  .wrap{max-width:1100px;margin:0 auto}
+  .card{background:var(--card);border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.08);padding:20px;margin-bottom:20px;border:1px solid var(--border)}
+  .row{display:flex;flex-wrap:wrap;gap:10px}
+  label{font-size:14px;color:#555}
+  input,select,button{padding:10px;border-radius:6px;border:1px solid #ccc;font-size:14px;background:#fff}
+  [data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] button{background:#0f1220;color:var(--fg);border-color:#2a2f3a}
+  input,select{flex:1}
+  button{cursor:pointer;font-weight:bold}
+  .btn{border:none;color:#fff}
+  .btn-primary{background:var(--brand)}
+  .btn-success{background:var(--success)}
+  .btn-danger{background:var(--danger)}
+  .btn-warning{background:var(--warn)}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--fg)}
+  .pill{border-radius:999px;padding:.5rem .9rem}
+  table{width:100%;border-collapse:collapse;margin-top:10px;background:var(--card)}
+  th,td{border:1px solid var(--border);padding:8px;text-align:center;font-size:14px}
+  thead th{background:#f0f0f0;position:sticky;top:0;z-index:1}
+  [data-theme="dark"] thead th{background:#0d1117}
+  .empty{text-align:center;color:#888;padding:15px}
+  #toast {visibility:hidden;min-width:240px;background:#333;color:#fff;text-align:center;border-radius:8px;padding:12px;position:fixed;bottom:30px;right:30px;z-index:1000;opacity:0;transition:opacity .4s,bottom .4s}
+  #toast.show {visibility:visible;opacity:1;bottom:50px}
+  #toast .actions{display:flex;gap:8px;justify-content:center;margin-top:8px}
+  button:focus, input:focus, select:focus{ outline:2px solid var(--brand); outline-offset:2px }
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .spacer{flex:1}
+  .muted{color:var(--muted);font-size:13px}
+  .kbd{font-family:monospace;border:1px solid var(--border);padding:2px 6px;border-radius:6px;background:#fafafa}
+  [data-theme="dark"] .kbd{background:#0d1117}
+  .pagination{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-top:8px}
+  .badge{display:inline-block;background:#eef5ff;color:#1b4ea0;border:1px solid #cfe0ff;border-radius:999px;padding:2px 8px;font-size:12px}
+
+  /* ===== Modal (تعديل موظف) ===== */
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(0,0,0,.45);
+    display:none;align-items:center;justify-content:center;z-index:2000
+  }
+  .modal-backdrop.show{display:flex}
+  .modal{
+    width:min(520px, 92vw);background:var(--card);border:1px solid var(--border);
+    border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:16px
+  }
+  .modal header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .modal header h3{margin:0;font-size:18px}
+  .modal .modal-body{display:grid;grid-template-columns:1fr;gap:10px}
+  .modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📋 نظام حضور الشركات</h1>
+
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0">⚙️ الإعدادات العامة</h2>
+      <div class="spacer"></div>
+      <button id="toggleTheme" class="btn btn-ghost pill" aria-label="تبديل الوضع">🌓 تبديل الوضع</button>
+      <button id="changePinBtn" class="btn btn-ghost pill" aria-label="تغيير PIN">🔐 تغيير PIN</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div><label>التاريخ</label><input type="date" id="globalDate"></div>
+      <div><label>الوقت</label><input type="time" id="globalTime"></div>
+      <div><label>الشفت</label>
+        <select id="globalShift">
+          <option value="">اختر</option>
+          <option value="صباحي">صباحي</option>
+          <option value="مسائي">مسائي</option>
+        </select>
+      </div>
+      <div><label>&nbsp;</label><button id="resetBtn" class="btn btn-warning pill" aria-label="إعادة ضبط">🔄 إعادة ضبط</button></div>
+    </div>
+    <p class="muted" style="margin-top:8px">* سيتم استخدام هذه القيم لكل عمليات الحضور والانصراف تلقائيًا.</p>
+  </div>
+
+  <div class="card">
+    <h2>➕ إضافة موظف</h2>
+    <form id="addForm" class="row">
+      <div style="flex:1"><label>الرقم القومي</label><input id="nid" required inputmode="numeric" pattern="[0-9]{14}" aria-label="الرقم القومي (14 رقم)"></div>
+      <div style="flex:1"><label>الاسم</label><input id="name" required></div>
+      <div style="flex:1"><label>المهنة</label><input id="job" required></div>
+      <div style="flex:1"><label>الشركة</label>
+        <select id="comp" required></select>
+      </div>
+      <button class="btn btn-success pill" aria-label="إضافة موظف">إضافة</button>
+    </form>
+    <div class="row" style="margin-top:10px">
+      <button id="addCompanyBtn" class="btn btn-primary pill" style="flex:1" aria-label="إضافة شركة">🏢 ➕ إضافة شركة جديدة</button>
+      <div style="display:flex;gap:8px;flex:2;align-items:center">
+        <select id="deleteCompanySelect" style="flex:1" aria-label="اختيار شركة للحذف أو إعادة التعيين"></select>
+        <button id="deleteCompanyBtn" class="btn btn-danger pill" style="flex:1" aria-label="حذف أو إعادة تعيين شركة">🗑️ حذف/إعادة تعيين الشركة (بـ PIN)</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="exportEmpsCsv" class="btn btn-primary pill" style="flex:1">⬇️ تصدير الموظفين (CSV)</button>
+      <button id="exportEmpsJson" class="btn btn-primary pill" style="flex:1">⬇️ تصدير الموظفين (JSON)</button>
+      <button id="importEmpsCsvBtn" class="btn btn-primary pill" style="flex:1">⬆️ استيراد موظفين (CSV)</button>
+      <button id="importEmpsJsonBtn" class="btn btn-primary pill" style="flex:1">⬆️ استيراد موظفين (JSON)</button>
+      <input type="file" id="importEmpsCsv" accept=".csv" hidden>
+      <input type="file" id="importEmpsJson" accept=".json" hidden>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="backupAll" class="btn btn-success pill" style="flex:1">💾 تنزيل نسخة احتياطية شاملة (JSON)</button>
+      <button id="restoreAllBtn" class="btn btn-success pill" style="flex:1">⤴️ استعادة نسخة احتياطية (JSON)</button>
+      <input type="file" id="restoreAll" accept=".json" hidden>
+      <button id="undoBtn" class="btn btn-ghost pill" style="flex:1" title="تراجع آخر عملية">↩️ تراجع</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0">👥 الموظفون</h2>
+      <span id="empCount" class="badge">—</span>
+      <div class="spacer"></div>
+      <button id="deleteSelectedEmps" class="btn btn-danger pill" aria-label="حذف الموظفين المحددين">🗑️ حذف الموظفين المحددين (بـ PIN)</button>
+    </div>
+    <div class="row" style="margin-bottom:10px;margin-top:10px">
+      <input id="search" placeholder="🔎 بحث بالاسم أو الرقم القومي" style="flex:2" aria-label="بحث موظفين">
+      <select id="companyFilter" style="flex:1" aria-label="فلتر الشركة"></select>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="empSelectAll" aria-label="تحديد الكل"></th>
+          <th>الرقم القومي</th><th>الاسم</th><th>المهنة</th><th>الشركة</th><th>إجراءات</th>
+        </tr>
+      </thead>
+      <tbody id="empBody"></tbody>
+    </table>
+    <div id="empEmpty" class="empty">لا يوجد موظفون</div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0">🕒 سجل الحضور</h2>
+      <span id="logCount" class="badge">—</span>
+      <div class="spacer"></div>
+      <button id="summaryBtn" class="btn btn-ghost pill" aria-label="ملخص سريع">📈 ملخص سريع</button>
+      <button id="insightsBtn" class="btn btn-ghost pill" aria-label="تحليلات">🧐 تحليلات اليوم</button>
+      <button id="deleteSelectedLogs" class="btn btn-danger pill" aria-label="حذف السجلات المحددة">🗑️ حذف السجلات المحددة (بـ PIN)</button>
+      <button id="clearAllFilters" class="btn btn-warning pill" aria-label="مسح الفلاتر">🧹 مسح كل الفلاتر</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input id="logSearch" placeholder="🔎 بحث (اسم/رقم قومي)" style="flex:2" aria-label="بحث السجل">
+      <select id="logCompanyFilter" style="flex:1" aria-label="فلتر الشركة"></select>
+      <select id="logShiftFilter" style="flex:1" aria-label="فلتر الشفت">
+        <option value="الكل">كل الشفتات</option>
+        <option value="صباحي">صباحي</option>
+        <option value="مسائي">مسائي</option>
+      </select>
+      <select id="logTypeFilter" style="flex:1" aria-label="فلتر النوع">
+        <option value="الكل">الكل (حضور/انصراف)</option>
+        <option value="حضور">حضور</option>
+        <option value="انصراف">انصراف</option>
+      </select>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:1"><label>من تاريخ</label><input type="date" id="logFrom"></div>
+      <div style="flex:1"><label>إلى تاريخ</label><input type="date" id="logTo"></div>
+      <div style="display:flex;align-items:flex-end"><button id="clearRange" class="btn btn-warning pill">مسح الفترة</button></div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="logSelectAll" aria-label="تحديد كل السجلات"></th>
+          <th>التاريخ</th><th>الوقت</th><th>الشفت</th><th>النوع</th><th>الاسم</th><th>الرقم القومي</th><th>المهنة</th><th>الشركة</th><th>إجراءات</th>
+        </tr>
+      </thead>
+      <tbody id="logBody"></tbody>
+    </table>
+    <div id="logEmpty" class="empty">لا توجد سجلات</div>
+
+    <div class="pagination">
+      <span class="muted">صفحة</span>
+      <button id="prevPage" class="btn btn-ghost pill" aria-label="السابق">السابق</button>
+      <span id="pageInfo" class="kbd">1/1</span>
+      <button id="nextPage" class="btn btn-ghost pill" aria-label="التالي">التالي</button>
+      <select id="perPage" class="btn-ghost" title="عدد السجلات/صفحة" style="padding:6px 10px">
+        <option>50</option><option selected>100</option><option>200</option><option>500</option>
+      </select>
+    </div>
+
+    <div class="row" style="gap:10px;margin-top:10px">
+      <button id="exportCsv" class="btn btn-primary pill" style="flex:1">⬇️ تصدير CSV (حسب الفلتر)</button>
+      <button id="exportExcelColumns" class="btn btn-primary pill" style="flex:1">⬇️ تصدير Excel (أعمدة منفصلة)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Modal تعديل موظف ===== -->
+<div id="editEmpModal" class="modal-backdrop" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editEmpTitle">
+    <header>
+      <h3 id="editEmpTitle">✏️ تعديل بيانات الموظف</h3>
+      <button class="btn btn-ghost pill" id="closeEditModal" aria-label="إغلاق">✖</button>
+    </header>
+    <div class="modal-body">
+      <div>
+        <label>الاسم</label>
+        <input id="editName" />
+      </div>
+      <div>
+        <label>المهنة</label>
+        <input id="editJob" />
+      </div>
+      <div>
+        <label>الشركة</label>
+        <input list="companiesList" id="editComp" />
+        <datalist id="companiesList"></datalist>
+      </div>
+      <div>
+        <label>الرقم القومي (14 رقم)</label>
+        <input id="editNid" inputmode="numeric" pattern="[0-9]{14}" />
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost pill" id="cancelEditBtn">إلغاء</button>
+        <button class="btn btn-success pill" id="saveEditBtn">حفظ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  const $=s=>document.querySelector(s);
+
+  /* ============== وقت/تاريخ بنمط ISO/UTC (القديم) ============== */
+  const pad=n=>String(n).padStart(2,'0');
+  function now(){
+    const d=new Date();
+    const date = d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+    const time = pad(d.getHours())+':'+pad(d.getMinutes());
+    return {date, time};
+  }
+  // نخزن كـ ISO UTC
+  function fromParts(dateStr,timeStr){
+    return new Date(dateStr + 'T' + timeStr + ':00').toISOString();
+  }
+  // نرجّع أجزاء العرض محليًا من ISO
+  function toParts(iso){
+    const d=new Date(iso);
+    const date=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+    const time=pad(d.getHours())+':'+pad(d.getMinutes());
+    return {date,time};
+  }
+
+  /* ================== WebAudio نقرة خفيفة ================== */
+  const audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  function beep(type='click'){
+    try{
+      const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination);
+      let f=600, dur=0.06, vol=0.05;
+      if(type==='success'){ f=720; dur=0.12; vol=0.07; }
+      if(type==='warn'){ f=480; dur=0.12; vol=0.07; }
+      if(type==='error'){ f=220; dur=0.18; vol=0.08; }
+      o.frequency.value=f;
+      g.gain.setValueAtTime(0,audioCtx.currentTime);
+      g.gain.linearRampToValueAtTime(vol,audioCtx.currentTime+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+dur);
+      o.start(); o.stop(audioCtx.currentTime+dur);
+    }catch(e){}
+  }
+  document.addEventListener('click', (e)=>{ if(e.target.tagName==='BUTTON'){ beep('click'); }}, true);
+
+  /* ================== تخزين/قراءة ================== */
+  const DEFAULT_COMPS=["شركة الأمن","شركة كور","شركة ايدن"];
+  let emps=JSON.parse(localStorage.getItem('globalEmps')||'[]');
+  let logs=JSON.parse(localStorage.getItem('globalLogs')||'[]');
+  let comps=JSON.parse(localStorage.getItem('globalComps')||'[]');
+  if(!Array.isArray(comps) || !comps.length){ comps=[...DEFAULT_COMPS]; localStorage.setItem('globalComps',JSON.stringify(comps)); }
+  function save(){
+    localStorage.setItem('globalEmps',JSON.stringify(emps));
+    localStorage.setItem('globalLogs',JSON.stringify(logs));
+    localStorage.setItem('globalComps',JSON.stringify(comps));
+    render();
+  }
+
+  /* ================== Toast + Undo ================== */
+  let lastSnapshot=null;
+  function snapshot(){ lastSnapshot={emps:JSON.parse(JSON.stringify(emps)), logs:JSON.parse(JSON.stringify(logs)), comps:[...comps]}; }
+  function undo(){
+    if(!lastSnapshot) { showToast("لا يوجد عملية للتراجع",'warn'); return; }
+    ({emps,logs}=lastSnapshot); comps=[...lastSnapshot.comps]; lastSnapshot=null; save();
+    showToast("تم التراجع",'success');
+  }
+  $('#undoBtn').onclick=undo;
+
+  function showToast(msg, tone='success', withUndo=false){
+    const t=$('#toast');
+    t.innerHTML = `<div>${msg}</div>` + (withUndo?`<div class="actions"><button class="btn btn-ghost pill" id="undoInToast">↩️ تراجع</button></div>`:'');
+    t.className="show"; if(tone) beep(tone);
+    if(withUndo){ $('#undoInToast')?.addEventListener('click', undo); }
+    setTimeout(()=>{ t.className=t.className.replace("show",""); }, 2200);
+  }
+
+  /* ================== أدوات ================== */
+  const uid=()=>Math.random().toString(36).slice(2);
+  function debounce(fn,ms){ let h; return (...a)=>{ clearTimeout(h); h=setTimeout(()=>fn(...a),ms); }; }
+  function inRange(dateStr, f, t){ if(f && dateStr < f) return false; if(t && dateStr > t) return false; return true; }
+  function validNID(n){ return /^[0-9]{14}$/.test(n); }
+  function escapeHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  /* ================== PIN مُهش via WebCrypto (نفس القديم) ================== */
+  async function hashPIN(pin){
+    const enc=new TextEncoder().encode(pin);
+    const buf=await crypto.subtle.digest('SHA-256', enc);
+    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  async function setupPIN(){
+    const pin=prompt("أنشئ PIN من 4-8 أرقام:"); if(!pin) return;
+    if(!/^\d{4,8}$/.test(pin)){ showToast("PIN غير صالح",'error'); return; }
+    localStorage.setItem('adminPINHash', await hashPIN(pin));
+    showToast("تم تعيين PIN بنجاح",'success');
+  }
+  async function changePIN(){
+    const h=localStorage.getItem('adminPINHash');
+    if(!h){ await setupPIN(); return; }
+    const old=prompt("أدخل الـ PIN الحالي:"); if(old===null) return;
+    const ok=(await hashPIN(old))===h;
+    if(!ok){ showToast("PIN الحالي غير صحيح",'error'); return; }
+    await setupPIN();
+  }
+  $('#changePinBtn').onclick=changePIN;
+
+  async function checkPassword(){
+    const h=localStorage.getItem('adminPINHash');
+    if(!h){ await setupPIN(); return !!localStorage.getItem('adminPINHash'); }
+    const pin=prompt("أدخل PIN:"); if(pin===null) return false;
+    const hh=await hashPIN(pin);
+    if(hh===h) return true;
+    showToast("PIN غير صحيح",'error'); return false;
+  }
+
+  /* ================== شركات ================== */
+  function renderCompanies(){
+    const compSel = $('#comp');
+    const empFilter = $('#companyFilter');
+    const logFilter = $('#logCompanyFilter');
+    const delCompSel = $('#deleteCompanySelect');
+
+    const prevComp = compSel.value;
+    const prevEmpF = empFilter.value;
+    const prevLogF = logFilter.value;
+    const prevDel  = delCompSel.value;
+
+    const opts = comps.map(c=>`<option value="${c}">${c}</option>`).join('');
+    compSel.innerHTML = '<option value="">اختر</option>' + opts;
+    empFilter.innerHTML = '<option value="الكل">فلتر الشركة: الكل</option>' + opts;
+    logFilter.innerHTML = '<option value="الكل">كل الشركات</option>' + opts;
+    delCompSel.innerHTML = '<option value="">اختر شركة</option>' + opts;
+
+    // datalist للمودال
+    const dl = document.getElementById('companiesList');
+    if (dl) dl.innerHTML = opts;
+
+    if(prevComp && [...compSel.options].some(o=>o.value===prevComp)) compSel.value=prevComp;
+    if(prevEmpF && (prevEmpF==='الكل' || comps.includes(prevEmpF))) empFilter.value=prevEmpF;
+    if(prevLogF && (prevLogF==='الكل' || comps.includes(prevLogF))) logFilter.value=prevLogF;
+    if(prevDel && comps.includes(prevDel)) delCompSel.value=prevDel;
+  }
+  function addCompany(){
+    const name = (prompt("اكتب اسم الشركة الجديدة:")||"").trim();
+    if(!name){ showToast("لم يتم إدخال اسم",'warn'); return; }
+    const exists = comps.some(c=>c.trim()===name);
+    if(exists){ showToast("الشركة مسجّلة بالفعل",'warn'); return; }
+    comps.push(name);
+    save();
+    showToast("تمت إضافة الشركة: " + name,'success');
+  }
+  async function deleteOrReassignCompany(){
+    const name = $('#deleteCompanySelect').value;
+    if(!name){ showToast("اختر الشركة أولًا",'warn'); return; }
+    if(!(await checkPassword())) return;
+
+    const targets = comps.filter(c=>c!==name);
+    const action = prompt(
+      "اختر إجراء للشركة ["+name+"]:\n"+
+      "1) إعادة تعيين الموظفين والسجلات لشركة أخرى\n"+
+      "2) حذف موظفين الشركة وسجلاتهم\n"+
+      "3) الإبقاء كما هم وعدم حذف الشركة\n\n"+
+      "اكتب 1 أو 2 أو 3"
+    );
+    if(!action){ showToast("تم الإلغاء",'warn'); return; }
+
+    snapshot();
+
+    if(action==='1'){
+      if(!targets.length){ showToast("لا توجد شركة بديلة لإعادة التعيين. أضف شركة أولًا.",'warn'); return; }
+      const choice = prompt("اكتب اسم الشركة المراد إعادة التعيين إليها من القائمة:\n- "+targets.join("\n- "));
+      if(!choice){ showToast("تم الإلغاء",'warn'); return; }
+      const target = targets.find(c=>c===choice.trim());
+      if(!target){ showToast("اسم الشركة البديلة غير مطابق.",'error'); return; }
+      emps.forEach(e=>{ if(e.comp===name) e.comp=target; });
+      logs.forEach(l=>{ if(l.comp===name) l.comp=target; });
+      comps = comps.filter(c=>c!==name);
+      save();
+      showToast("تمت إعادة التعيين وحذف الشركة من القوائم",'success', true);
+      return;
+    }
+    if(action==='2'){
+      const idsToRemove = new Set(emps.filter(e=>e.comp===name).map(e=>e.id));
+      emps = emps.filter(e=>e.comp!==name);
+      logs = logs.filter(l=>l.comp!==name && !idsToRemove.has(l.empId));
+      comps = comps.filter(c=>c!==name);
+      save();
+      showToast("تم حذف الشركة وموظفيها وسجلاتها",'success', true);
+      return;
+    }
+    if(action==='3'){
+      showToast("تم الإبقاء على الشركة وبياناتها كما هي",'success');
+      render();
+      return;
+    }
+    showToast("خيار غير صحيح",'error');
+  }
+
+  /* ================== فلاتر وعرض السجل ================== */
+  function getFilteredLogs(){
+    const lq=$('#logSearch').value.toLowerCase().trim();
+    const lcf=$('#logCompanyFilter').value;
+    const shiftF=$('#logShiftFilter').value;
+    const typeF=$('#logTypeFilter').value;
+    const f=$('#logFrom').value, t=$('#logTo').value;
+
+    return logs.filter(l=>{
+      const {date}=toParts(l.dt);
+      const nameOk=(l.name||'').toLowerCase().includes(lq) || (l.nid||'').includes(lq);
+      const compOk=(lcf==='الكل' || l.comp===lcf);
+      const shiftOk=(shiftF==='الكل' || l.shift===shiftF);
+      const typeOk=(typeF==='الكل' || l.type===typeF);
+      const dateOk=inRange(date, f, t);
+      return nameOk && compOk && shiftOk && typeOk && dateOk;
+    }).sort((a,b)=> new Date(b.dt) - new Date(a.dt));
+  }
+
+  /* ================== ريندر ================== */
+  let page=1;
+
+  // ———— تعديل بيانات موظف: حالة المودال ————
+  let editingEmpId = null;
+
+  function render(){
+    renderCompanies();
+
+    // Employees
+    const eb=$('#empBody');eb.innerHTML='';
+    const q=$('#search').value.toLowerCase();
+    const cf=$('#companyFilter').value;
+    const list=emps.filter(e=>{
+      const txtOk = e.name.toLowerCase().includes(q) || e.nid.includes(q);
+      const compOk = (cf==='الكل' || e.comp===cf);
+      return txtOk && compOk;
+    });
+    $('#empEmpty').style.display=list.length?'none':'block';
+    $('#empCount').textContent = list.length ? `${list.length} موظف` : '—';
+
+    const gd=$('#globalDate').value||now().date;
+    const fragEmp=document.createDocumentFragment();
+    list.forEach(e=>{
+      const tr=document.createElement('tr');
+      const hasAttend=logs.find(l=>l.empId===e.id && l.type==='حضور'   && toParts(l.dt).date===gd);
+      const hasLeave =logs.find(l=>l.empId===e.id && l.type==='انصراف' && toParts(l.dt).date===gd);
+      let btns='';
+      if(!hasAttend){ btns+=`<button class='btn btn-success pill' onclick="attend('${e.id}','حضور')">حضور</button>`; }
+      else if(!hasLeave){ btns+=`<button class='btn btn-warning pill' onclick="attend('${e.id}','انصراف')">انصراف</button>`; }
+      // زر تعديل جديد
+      btns+=` <button class='btn btn-ghost pill' onclick="openEditEmp('${e.id}')">تعديل</button>`;
+      // زر حذف
+      btns+=` <button class='btn btn-danger pill' onclick="delEmp('${e.id}')">حذف</button>`;
+      tr.innerHTML=`
+        <td><input type="checkbox" class="empChk" data-id="${e.id}"></td>
+        <td>${e.nid}</td><td>${e.name}</td><td>${e.job}</td><td>${e.comp}</td><td>${btns}</td>`;
+      fragEmp.appendChild(tr);
+    });
+    eb.appendChild(fragEmp);
+
+    // Logs (pagination)
+    const flogs=getFilteredLogs();
+    $('#logEmpty').style.display=flogs.length?'none':'block';
+    $('#logCount').textContent = flogs.length ? `${flogs.length} سجل` : '—';
+
+    const per=parseInt($('#perPage').value||'100',10);
+    const totalPages=Math.max(1, Math.ceil(flogs.length/per));
+    if(page>totalPages) page=totalPages;
+    const start=(page-1)*per, end=start+per;
+    const lb=$('#logBody'); lb.innerHTML='';
+    const frag=document.createDocumentFragment();
+    flogs.slice(start,end).forEach(l=>{
+      const {date,time}=toParts(l.dt);
+      const tr=document.createElement('tr');
+      tr.innerHTML=`
+        <td><input type="checkbox" class="logChk" data-id="${l.id}"></td>
+        <td>${date}</td><td>${time}</td><td>${l.shift}</td><td>${l.type}</td>
+        <td>${l.name}</td><td>${l.nid}</td><td>${l.job||''}</td><td>${l.comp}</td>
+        <td><button class='btn btn-danger pill' onclick="delLog('${l.id}')">حذف</button></td>`;
+      frag.appendChild(tr);
+    });
+    lb.appendChild(frag);
+    $('#pageInfo').textContent = `${page}/${totalPages}`;
+    $('#prevPage').disabled = page<=1;
+    $('#nextPage').disabled = page>=totalPages;
+  }
+
+  /* ================== إضافة موظف ================== */
+  $('#addForm').onsubmit=e=>{
+    e.preventDefault();
+    const nid=$('#nid').value.trim();
+    const name=$('#name').value.trim();
+    const job=$('#job').value.trim();
+    const compVal=$('#comp').value;
+
+    if(!compVal){ showToast("اختر الشركة أولاً",'warn'); return; }
+    if(!validNID(nid)){ showToast("الرقم القومي يجب أن يكون 14 رقمًا",'warn'); return; }
+    if(emps.some(x=>x.nid===nid)){ showToast("الموظف مسجّل بالفعل",'warn'); return; }
+
+    emps.push({id:uid(),nid,name,job,comp:compVal});
+    save(); e.target.reset();
+    showToast("تمت إضافة الموظف",'success');
+  };
+
+  /* ================== حضور/انصراف مع منع التكرار ================== */
+  function hasAttendanceFor(empId, date){
+    return logs.some(l=>l.empId===empId && l.type==='حضور' && toParts(l.dt).date===date);
+  }
+  function hasLeaveFor(empId, date){
+    return logs.some(l=>l.empId===empId && l.type==='انصراف' && toParts(l.dt).date===date);
+  }
+  window.attend=async (id,type)=>{
+    const emp=emps.find(e=>e.id===id); if(!emp) return;
+    const d=$('#globalDate').value||now().date;
+    const t=$('#globalTime').value||now().time;
+    const shift=$('#globalShift').value||'';
+    if(!shift){showToast("من فضلك اختر الشفت",'warn'); return;}
+
+    if(type==='حضور' && hasAttendanceFor(emp.id,d)){
+      showToast("تم تسجيل حضور بالفعل لهذا اليوم",'warn'); return;
+    }
+    if(type==='انصراف'){
+      if(!hasAttendanceFor(emp.id,d)){ showToast("سجّل الحضور أولاً",'warn'); return; }
+      if(hasLeaveFor(emp.id,d)){ showToast("تم تسجيل انصراف بالفعل",'warn'); return; }
+    }
+
+    logs.push({id:uid(),empId:emp.id,dt:fromParts(d,t),shift,type,name:emp.name,nid:emp.nid,job:emp.job,comp:emp.comp});
+    save();
+    showToast(`تم تسجيل ${type} لـ ${emp.name}`,'success');
+  };
+
+  /* ================== حذف فردي/جماعي مع تأكيد + Undo + PIN ================== */
+  window.delEmp=async id=>{
+    if(!confirm("تأكيد حذف الموظف؟")) return;
+    if(!(await checkPassword())) return;
+    snapshot();
+    emps=emps.filter(e=>e.id!=id); logs=logs.filter(l=>l.empId!=id); save();
+    showToast("تم حذف الموظف",'success', true);
+  }
+  window.delLog=async id=>{
+    if(!confirm("تأكيد حذف السجل؟")) return;
+    if(!(await checkPassword())) return;
+    snapshot();
+    logs=logs.filter(l=>l.id!=id); save();
+    showToast("تم حذف السجل",'success', true);
+  }
+  async function deleteSelectedEmps(){
+    const ids=[...document.querySelectorAll('.empChk:checked')].map(ch=>ch.dataset.id);
+    if(!ids.length){ showToast("لم يتم تحديد موظفين",'warn'); return; }
+    if(!(await checkPassword())) return;
+    snapshot();
+    emps=emps.filter(e=>!ids.includes(e.id));
+    logs=logs.filter(l=>!ids.includes(l.empId));
+    save();
+    showToast("تم حذف الموظفين المحددين",'success', true);
+    $('#empSelectAll').checked=false;
+  }
+  async function deleteSelectedLogs(){
+    const ids=[...document.querySelectorAll('.logChk:checked')].map(ch=>ch.dataset.id);
+    if(!ids.length){ showToast("لم يتم تحديد سجلات",'warn'); return; }
+    if(!(await checkPassword())) return;
+    snapshot();
+    logs=logs.filter(l=>!ids.includes(l.id));
+    save();
+    showToast("تم حذف السجلات المحددة",'success', true);
+    $('#logSelectAll').checked=false;
+  }
+
+  // Select all toggles
+  $('#empSelectAll').onchange=(e)=>{ document.querySelectorAll('.empChk').forEach(ch=> ch.checked=e.target.checked ); };
+  $('#logSelectAll').onchange=(e)=>{ document.querySelectorAll('.logChk').forEach(ch=> ch.checked=e.target.checked ); };
+  $('#deleteSelectedEmps').onclick=deleteSelectedEmps;
+  $('#deleteSelectedLogs').onclick=deleteSelectedLogs;
+
+  /* ================== تصدير/استيراد الموظفين ================== */
+  function makeCSV(rows, delimiter=';'){
+    const esc = v => '"' + String(v).replace(/"/g,'""') + '"';
+    const lines = rows.map(r => r.map(esc).join(delimiter)).join('\r\n');
+    return '\uFEFF' + lines;
+  }
+  function downloadCSV(filename, rows){
+    const csv = makeCSV(rows, ';');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+    a.download=filename; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }
+  function download(filename, blob){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=filename; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }
+
+  function exportEmpsCSV(){
+    if(!emps.length){showToast("لا يوجد موظفون للتصدير",'warn'); return;}
+    const rows=[["الرقم القومي","الاسم","المهنة","الشركة"]];
+    emps.forEach(e=>rows.push([e.nid,e.name,e.job,e.comp]));
+    downloadCSV('الموظفون.csv', rows);
+    showToast("تم تصدير الموظفين (CSV)",'success');
+  }
+  function exportEmpsJSON(){
+    download('الموظفون.json', new Blob([JSON.stringify(emps,null,2)],{type:'application/json'}));
+    showToast("تم تصدير الموظفين (JSON)",'success');
+  }
+  $('#exportEmpsCsv').onclick=exportEmpsCSV;
+  $('#exportEmpsJson').onclick=exportEmpsJSON;
+
+  function parseCSV(text){
+    const rows=[]; let cur='', row=[], inQ=false;
+    for(let i=0;i<text.length;i++){
+      const c=text[i], n=text[i+1];
+      if(inQ){
+        if(c==='"' && n==='"'){ cur+='"'; i++; }
+        else if(c==='"'){ inQ=false; }
+        else{ cur+=c; }
+      }else{
+        if(c===',' || c===';' ){ row.push(cur.trim()); cur=''; }
+        else if(c==='\n' || c==='\r'){ if(cur!=='' || row.length){ row.push(cur.trim()); rows.push(row); row=[]; cur=''; } }
+        else if(c==='"'){ inQ=true; }
+        else{ cur+=c; }
+      }
+    }
+    if(cur!=='' || row.length){ row.push(cur.trim()); rows.push(row); }
+    return rows;
+  }
+
+  function mergeEmployees(newList){
+    const byNid = Object.fromEntries(emps.map(e=>[e.nid,e]));
+    newList.forEach(n=>{
+      const nid=(n.nid||n.NID||n["الرقم القومي"]||'').toString().trim();
+      if(!validNID(nid)) return;
+      const name=(n.name||n["الاسم"]||'').toString().trim();
+      const job=(n.job||n["المهنة"]||'').toString().trim();
+      const comp=(n.comp||n["الشركة"]||'').toString().trim();
+      if(byNid[nid]){
+        byNid[nid].name ||= name;
+        byNid[nid].job  ||= job;
+        byNid[nid].comp ||= comp;
+      }else{
+        const obj={id:uid(),nid, name, job, comp};
+        emps.push(obj); byNid[nid]=obj;
+        if(comp && !comps.includes(comp)) comps.push(comp);
+      }
+    });
+    save();
+  }
+
+  $('#importEmpsCsvBtn').onclick=()=>$('#importEmpsCsv').click();
+  $('#importEmpsCsv').onchange=(e)=>{
+    const file=e.target.files[0]; if(!file){return;}
+    const fr=new FileReader();
+    fr.onload=()=>{
+      const text=fr.result.replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+      const rows=parseCSV(text).filter(r=>r.length && r.some(x=>x.trim()!=='') );
+      if(!rows.length){showToast("CSV فارغ",'warn'); return;}
+      const header=rows[0].map(h=>h.trim());
+      const idx={nid:-1,name:-1,job:-1,comp:-1};
+      header.forEach((h,i)=>{
+        const key=h.replace(/\s+/g,'').toLowerCase();
+        if(['nid','الرقمالقومي'].includes(key)) idx.nid=i;
+        if(['name','الاسم'].includes(key)) idx.name=i;
+        if(['job','المهنة','الوظيفة'].includes(key)) idx.job=i;
+        if(['comp','الشركة'].includes(key)) idx.comp=i;
+      });
+      const start = (idx.nid>-1 || idx.name>-1 || idx.job>-1 || idx.comp>-1) ? 1 : 0;
+      const list = rows.slice(start).map(r=>({ 
+        nid: idx.nid>-1? (r[idx.nid]||'') : (r[0]||''),
+        name: idx.name>-1? (r[idx.name]||'') : (r[1]||''),
+        job: idx.job>-1? (r[idx.job]||'') : (r[2]||''),
+        comp: idx.comp>-1? (r[idx.comp]||'') : (r[3]||'')
+      }));
+      mergeEmployees(list);
+      showToast("تم استيراد الموظفين من CSV (دمج بدون مسح)",'success');
+      e.target.value='';
+    };
+    fr.readAsText(file, 'utf-8');
+  };
+
+  $('#importEmpsJsonBtn').onclick=()=>$('#importEmpsJson').click();
+  $('#importEmpsJson').onchange=(e)=>{
+    const file=e.target.files[0]; if(!file){return;}
+    const fr=new FileReader();
+    fr.onload=()=>{
+      try{
+        const data=JSON.parse(fr.result);
+        if(Array.isArray(data)){ mergeEmployees(data); showToast("تم استيراد الموظفين من JSON (دمج)",'success'); }
+        else{ showToast("ملف JSON غير صالح",'error'); }
+      }catch(err){ showToast("تعذر قراءة JSON",'error'); }
+      e.target.value='';
+    };
+    fr.readAsText(file, 'utf-8');
+  };
+
+  /* ================== نسخ احتياطي/استعادة ================== */
+  function backupAll(){
+    const payload={version:2,exported_at:new Date().toISOString(),companies:comps,employees:emps,logs:logs};
+    download('backup_attendance.json', new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+    showToast("تم تنزيل النسخة الاحتياطية الشاملة",'success');
+  }
+  function mergeBackup(data){
+    if(!data || !Array.isArray(data.employees) || !Array.isArray(data.logs)){ showToast("ملف النسخة غير صالح",'error'); return; }
+    if(Array.isArray(data.companies)){ data.companies.forEach(c=>{ const n=(c||'').toString().trim(); if(n && !comps.includes(n)) comps.push(n); }); }
+    const byNid = Object.fromEntries(emps.map(e=>[e.nid,e]));
+    data.employees.forEach(n=>{
+      const nid=(n.nid||'').toString().trim(); if(!validNID(nid)) return;
+      if(byNid[nid]){
+        byNid[nid].name ||= n.name||'';
+        byNid[nid].job  ||= n.job||'';
+        byNid[nid].comp ||= n.comp||'';
+      }else{
+        const id=n.id || uid();
+        const obj={id, nid, name:n.name||'', job:n.job||'', comp:n.comp||''};
+        emps.push(obj);
+        byNid[nid]=obj;
+      }
+      if(n.comp && !comps.includes(n.comp)) comps.push(n.comp);
+    });
+    const logIds=new Set(logs.map(l=>l.id));
+    data.logs.forEach(l=>{
+      let id=l.id||uid();
+      if(logIds.has(id)){ id=uid(); }
+      logs.push({ id, empId:l.empId||'', dt:l.dt, shift:l.shift||'', type:l.type||'', name:l.name||'', nid:l.nid||'', job:l.job||'', comp:l.comp||'' });
+      logIds.add(id);
+    });
+    save();
+    showToast("تم الاستعادة (دمج بدون مسح)",'success');
+  }
+  $('#backupAll').onclick=backupAll;
+  $('#restoreAllBtn').onclick=()=>$('#restoreAll').click();
+  $('#restoreAll').onchange=(e)=>{
+    const f=e.target.files[0]; if(!f) return;
+    const fr=new FileReader();
+    fr.onload=()=>{
+      try{ const data=JSON.parse(fr.result); mergeBackup(data); }
+      catch(err){ showToast("تعذر قراءة ملف النسخة",'error'); }
+      e.target.value='';
+    };
+    fr.readAsText(f,'utf-8');
+  };
+
+  /* ================== تصدير السجل ================== */
+
+  document.getElementById('exportCsv').onclick=()=>{
+    const flogs=getFilteredLogs();
+    if(!flogs.length){showToast("لا يوجد سجلات مطابقة للفلتر/الفترة",'warn'); return;}
+    const rows=[["التاريخ","الوقت","الشفت","النوع","الاسم","الرقم القومي","المهنة","الشركة"]];
+    flogs.forEach(l=>{const {date,time}=toParts(l.dt);rows.push([date,time,l.shift,l.type,l.name,l.nid,l.job||'',l.comp])});
+    downloadCSV('سجل_الحضور_حسب_الفلاتر.csv', rows);
+    showToast("تم تصدير السجل (CSV)",'success');
+  };
+
+  document.getElementById('exportExcelColumns').onclick=()=>{
+    const flogs=getFilteredLogs();
+    if(!flogs.length){ showToast("لا يوجد سجلات مطابقة للفلتر/الفترة",'warn'); return; }
+    const header = `
+      <tr>
+        <th>التاريخ</th><th>الوقت</th><th>الشفت</th><th>النوع</th>
+        <th>الاسم</th><th>الرقم القومي</th><th>المهنة</th><th>الشركة</th>
+      </tr>`;
+    const body = flogs.map(l=>{
+      const p=toParts(l.dt);
+      return `<tr>
+        <td>${escapeHtml(p.date)}</td>
+        <td>${escapeHtml(p.time)}</td>
+        <td>${escapeHtml(l.shift||'')}</td>
+        <td>${escapeHtml(l.type||'')}</td>
+        <td>${escapeHtml(l.name||'')}</td>
+        <td style="mso-number-format:'\\@';">${escapeHtml(l.nid||'')}</td>
+        <td>${escapeHtml(l.job||'')}</td>
+        <td>${escapeHtml(l.comp||'')}</td>
+      </tr>`;
+    }).join('');
+    const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><title>Attendance Export</title>
+<style>table{border-collapse:collapse}th,td{border:1px solid #888;padding:6px}</style>
+</head>
+<body>
+<table border="1">
+  <thead>${header}</thead>
+  <tbody>${body}</tbody>
+</table>
+</body></html>`;
+    const blob = new Blob([html], {type: 'application/vnd.ms-excel;charset=utf-8'});
+    download('سجل_الحضور_اعمدة.xls', blob);
+    showToast("تم تصدير Excel (أعمدة منفصلة)",'success');
+  };
+
+  /* ================== ملخص سريع / تحليلات ================== */
+  function summaryForRange(list){
+    const c={total:list.length, attend:0, leave:0, byComp:{}, byShift:{}};
+    list.forEach(l=>{
+      if(l.type==='حضور') c.attend++; else if(l.type==='انصراف') c.leave++;
+      c.byComp[l.comp]=(c.byComp[l.comp]||0)+1;
+      c.byShift[l.shift]=(c.byShift[l.shift]||0)+1;
+    });
+    return c;
+  }
+  $('#summaryBtn').onclick=()=>{
+    const flogs=getFilteredLogs();
+    const s=summaryForRange(flogs);
+    const topComp = Object.entries(s.byComp).sort((a,b)=>b[1]-a[1])[0]?.[0]||'—';
+    const topShift = Object.entries(s.byShift).sort((a,b)=>b[1]-a[1])[0]?.[0]||'—';
+    showToast(`إجمالي: ${s.total} | حضور: ${s.attend} | انصراف: ${s.leave} | الأكثر شركة: ${topComp} | الأكثر شفت: ${topShift}`,'success');
+  };
+
+  function buildMapsByDate(dateStr){
+    const mAttend = new Map(); // nid -> true
+    const mLeave  = new Map();
+    logs.forEach(l=>{
+      const p = toParts(l.dt);
+      if (p.date !== dateStr) return;
+      if (l.type === 'حضور')  mAttend.set(l.nid, true);
+      if (l.type === 'انصراف') mLeave.set(l.nid, true);
+    });
+    return {mAttend, mLeave};
+  }
+  function todaysInsightsCSV(dateStr){
+    const {mAttend, mLeave} = buildMapsByDate(dateStr);
+    const rows = [["الحالة","الرقم القومي","الاسم","المهنة","الشركة"]];
+    emps.forEach(e=>{
+      const a = mAttend.has(e.nid);
+      const v = mLeave.has(e.nid);
+      let status = a ? (v ? "مكتمل (حضور+انصراف)" : "حضر فقط (بدون انصراف)") : "غياب";
+      rows.push([status, e.nid, e.name, e.job||'', e.comp||'']);
+    });
+    return rows;
+  }
+  document.getElementById('insightsBtn').onclick = ()=>{
+    const d = document.getElementById('globalDate').value || now().date;
+    const rows = todaysInsightsCSV(d);
+    const counts = rows.slice(1).reduce((acc,r)=>{ acc[r[0]]=(acc[r[0]]||0)+1; return acc; },{});
+    showToast(`📅 ${d} — غياب: ${counts["غياب"]||0} | بدون انصراف: ${counts["حضر فقط (بدون انصراف)"]||0} | مكتمل: ${counts["مكتمل (حضور+انصراف)"]||0}`);
+  };
+
+  /* ================== تعديل موظف (مودال) ================== */
+  function propagateEmpToLogs(emp){
+    logs.forEach(l=>{
+      if(l.empId === emp.id){
+        l.name = emp.name;
+        l.nid  = emp.nid;
+        l.job  = emp.job;
+        l.comp = emp.comp;
+      }
+    });
+  }
+
+  const editModal = document.getElementById('editEmpModal');
+  const closeEditModalBtn = document.getElementById('closeEditModal');
+  const cancelEditBtn = document.getElementById('cancelEditBtn');
+  const saveEditBtn = document.getElementById('saveEditBtn');
+
+  function openModal(){ editModal.classList.add('show'); editModal.setAttribute('aria-hidden','false'); }
+  function closeModal(){ editModal.classList.remove('show'); editModal.setAttribute('aria-hidden','true'); editingEmpId=null; }
+
+  window.openEditEmp = (id)=>{
+    const emp = emps.find(e=>e.id===id); if(!emp) return;
+    editingEmpId = id;
+    document.getElementById('editName').value = emp.name || '';
+    document.getElementById('editJob').value  = emp.job  || '';
+    document.getElementById('editComp').value = emp.comp || '';
+    document.getElementById('editNid').value  = emp.nid  || '';
+    openModal();
+  };
+
+  closeEditModalBtn.onclick = closeModal;
+  cancelEditBtn.onclick = closeModal;
+  editModal.addEventListener('click', (e)=>{ if(e.target===editModal) closeModal(); });
+
+  saveEditBtn.onclick = ()=>{
+    const emp = emps.find(e=>e.id===editingEmpId); if(!emp) return;
+    const newName = (document.getElementById('editName').value||'').trim();
+    const newJob  = (document.getElementById('editJob').value||'').trim();
+    const newComp = (document.getElementById('editComp').value||'').trim();
+    const newNid  = (document.getElementById('editNid').value||'').trim();
+
+    if(!newName){ showToast("الاسم لا يمكن أن يكون فارغًا",'warn'); return; }
+    if(!newComp){ showToast("اختر/أدخل اسم شركة",'warn'); return; }
+    if(!/^[0-9]{14}$/.test(newNid)){ showToast("الرقم القومي يجب أن يكون 14 رقمًا",'error'); return; }
+    if(emps.some(e=>e.id!==emp.id && e.nid===newNid)){ showToast("الرقم القومي موجود لموظف آخر",'error'); return; }
+
+    snapshot();
+    emp.name = newName;
+    emp.job  = newJob;
+    emp.comp = newComp;
+    emp.nid  = newNid;
+
+    if(newComp && !comps.includes(newComp)){ comps.push(newComp); }
+
+    propagateEmpToLogs(emp);
+    save();
+    closeModal();
+    showToast("تم تعديل بيانات الموظف",'success', true);
+  };
+
+  /* ================== مستمعين عامّة ================== */
+  $('#search').oninput=debounce(render,150);
+  $('#companyFilter').onchange=render;
+  $('#logSearch').oninput=debounce(render,150);
+  $('#logCompanyFilter').onchange=render;
+  $('#logShiftFilter').onchange=render;
+  $('#logTypeFilter').onchange=render;
+  $('#logFrom').onchange=render;
+  $('#logTo').onchange=render;
+
+  $('#clearRange').onclick=()=>{ $('#logFrom').value=''; $('#logTo').value=''; render(); };
+  $('#clearAllFilters').onclick=()=>{ $('#logSearch').value=''; $('#logCompanyFilter').value='الكل'; $('#logShiftFilter').value='الكل'; $('#logTypeFilter').value='الكل'; $('#logFrom').value=''; $('#logTo').value=''; render(); };
+
+  $('#resetBtn').onclick=()=>{
+    const n=now();
+    $('#globalDate').value=n.date;
+    $('#globalTime').value=n.time;
+    $('#globalShift').value='';
+    render();
+    showToast('تمت إعادة الضبط','success');
+  };
+
+  // تحديث الأزرار مع تغيير اليوم (المطلوب)
+  document.getElementById('globalDate').onchange = ()=>{
+    render();
+    showToast('تم تغيير اليوم — تم تحديث الأزرار حسب اليوم المختار','success');
+  };
+  // ممكن كمان مع الوقت لو حابب
+  document.getElementById('globalTime').onchange = render;
+
+  // شركات
+  $('#addCompanyBtn').onclick=addCompany;
+  $('#deleteCompanyBtn').onclick=deleteOrReassignCompany;
+
+  // Pagination
+  $('#prevPage').onclick=()=>{ if(page>1){ page--; render(); } };
+  $('#nextPage').onclick=()=>{ page++; render(); };
+  $('#perPage').onchange=()=>{ page=1; render(); };
+
+  // Select all after render (احتياطي)
+  document.addEventListener('change', (e)=>{
+    if(e.target.id==='empSelectAll'){ document.querySelectorAll('.empChk').forEach(ch=> ch.checked=e.target.checked ); }
+    if(e.target.id==='logSelectAll'){ document.querySelectorAll('.logChk').forEach(ch=> ch.checked=e.target.checked ); }
+  });
+
+  // ثيم
+  function applyTheme(){
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme')||'');
+  }
+  $('#toggleTheme').onclick=()=>{
+    const cur=localStorage.getItem('theme');
+    localStorage.setItem('theme', cur==='dark' ? '' : 'dark');
+    applyTheme(); render();
+  };
+  applyTheme();
+
+  // Init
+  const n=now();
+  document.getElementById('globalDate').value=n.date;
+  document.getElementById('globalTime').value=n.time;
+  render();
+})();
+</script>
+</body>
+</html>
